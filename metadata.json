@@ -1,0 +1,6 @@
+{
+  "name": "ADIYAM AI",
+  "description": "Your World. Your AI. A multilingual AI assistant with real-time chat, voice interaction, image generation, vision, study, coding, and gaming studio tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

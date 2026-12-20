@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Per-user settings, appearance, and voice preferences synced across sessions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "User display name from Google account." },
+        "email": { "type": "string", "description": "User email address from Google account." },
+        "photoUrl": { "type": "string", "description": "Optional profile avatar URL." },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "preferredLanguage": { "type": "string", "enum": ["AUTO", "ENGLISH", "HINDI", "MARATHI"] },
+        "autoSpeakReplies": { "type": "boolean" },
+        "speechRate": { "type": "number", "description": "TTS speech rate between 0.5 and 2.0." },
+        "autoListenVoice": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "themeMode",
+        "preferredLanguage",
+        "autoSpeakReplies",
+        "speechRate",
+        "autoListenVoice",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "An AI conversation thread belonging to a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "mode": { "type": "string", "enum": ["GENERAL", "STUDY", "CODING", "MATH", "STORY", "GAMING", "CREATIVE", "IMAGE", "VISION"] },
+        "language": { "type": "string", "enum": ["AUTO", "ENGLISH", "HINDI", "MARATHI"] },
+        "lastMessagePreview": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "mode", "language", "lastMessagePreview", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message turn inside a user conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "conversationId": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ASSISTANT"] },
+        "text": { "type": "string" },
+        "attachmentName": { "type": "string" },
+        "attachmentMime": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["TEXT", "VOICE", "IMAGE_PROMPT", "IMAGE_ANALYSIS"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "conversationId", "role", "text", "messageType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user profile and preferences."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Owner-isolated chat history threads."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages within an owner-isolated conversation thread."
+    }
+  }
+}

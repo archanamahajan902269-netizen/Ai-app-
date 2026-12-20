@@ -1,0 +1,184 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['AUTO', 'ENGLISH', 'HINDI', 'MARATHI'];
+    }
+
+    function isValidMode(mode) {
+      return mode is string && mode in ['GENERAL', 'STUDY', 'CODING', 'MATH', 'STORY', 'GAMING', 'CREATIVE', 'IMAGE', 'VISION'];
+    }
+
+    function isValidThemeMode(theme) {
+      return theme is string && theme in ['SYSTEM', 'LIGHT', 'DARK'];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() <= 160 &&
+        (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        isValidThemeMode(data.themeMode) &&
+        isValidLanguage(data.preferredLanguage) &&
+        data.autoSpeakReplies is bool &&
+        data.speechRate is number && data.speechRate >= 0.5 && data.speechRate <= 2.0 &&
+        data.autoListenVoice is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        isValidMode(data.mode) &&
+        isValidLanguage(data.language) &&
+        data.lastMessagePreview is string && data.lastMessagePreview.size() <= 200 &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 100000 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data, userId, conversationId) {
+      return data.userId is string && data.userId == userId &&
+        data.conversationId is string && data.conversationId == conversationId &&
+        data.role is string && data.role in ['USER', 'ASSISTANT'] &&
+        data.text is string && data.text.size() <= 32000 &&
+        (!('attachmentName' in data) || data.attachmentName == null || (data.attachmentName is string && data.attachmentName.size() <= 200)) &&
+        (!('attachmentMime' in data) || data.attachmentMime == null || (data.attachmentMime is string && data.attachmentMime.size() <= 100)) &&
+        data.messageType is string && data.messageType in ['TEXT', 'VOICE', 'IMAGE_PROMPT', 'IMAGE_ANALYSIS'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'email', 'themeMode', 'preferredLanguage',
+          'autoSpeakReplies', 'speechRate', 'autoListenVoice', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'email', 'photoUrl', 'themeMode', 'preferredLanguage',
+          'autoSpeakReplies', 'speechRate', 'autoListenVoice', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoUrl', 'themeMode', 'preferredLanguage',
+          'autoSpeakReplies', 'speechRate', 'autoListenVoice', 'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && isOwner(userId);
+
+      match /conversations/{conversationId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(conversationId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(conversationId) &&
+          isOwner(userId) &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'mode', 'language', 'lastMessagePreview',
+            'messageCount', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'mode', 'language', 'lastMessagePreview',
+            'messageCount', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidConversation(incoming(), userId);
+
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(conversationId) &&
+          isOwner(userId) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'mode', 'language', 'lastMessagePreview', 'messageCount', 'updatedAt'
+          ]);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(conversationId) && isOwner(userId);
+
+        match /messages/{messageId} {
+          allow get: if isSignedIn() &&
+            isValidId(userId) &&
+            isValidId(conversationId) &&
+            isValidId(messageId) &&
+            isOwner(userId);
+          allow list: if isOwner(userId);
+
+          allow create: if isSignedIn() &&
+            isValidId(userId) &&
+            isValidId(conversationId) &&
+            isValidId(messageId) &&
+            isOwner(userId) &&
+            incoming().keys().hasAll([
+              'userId', 'conversationId', 'role', 'text', 'messageType', 'createdAt'
+            ]) &&
+            incoming().keys().hasOnly([
+              'userId', 'conversationId', 'role', 'text', 'attachmentName',
+              'attachmentMime', 'messageType', 'createdAt'
+            ]) &&
+            isValidMessage(incoming(), userId, conversationId);
+
+          allow update: if isSignedIn() &&
+            isValidId(userId) &&
+            isValidId(conversationId) &&
+            isValidId(messageId) &&
+            isOwner(userId) &&
+            isValidMessage(incoming(), userId, conversationId) &&
+            incoming().userId == existing().userId &&
+            incoming().conversationId == existing().conversationId &&
+            incoming().role == existing().role &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['text', 'messageType']);
+
+          allow delete: if isSignedIn() &&
+            isValidId(userId) &&
+            isValidId(conversationId) &&
+            isValidId(messageId) &&
+            isOwner(userId);
+        }
+      }
+    }
+  }
+}

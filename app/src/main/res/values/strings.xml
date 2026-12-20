@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">ADIYAM AI</string>
+    <string name="app_tagline">Your World. Your AI.</string>
+    <string name="action_new_chat">New Chat</string>
+    <string name="action_sign_in_google">Sign in with Google</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="action_send">Send message</string>
+    <string name="action_voice_input">Voice input</string>
+    <string name="action_voice_mode">Voice conversation mode</string>
+    <string name="action_attach">Attach image or document</string>
+    <string name="action_copy">Copy response</string>
+    <string name="action_speak">Read aloud</string>
+    <string name="action_stop_speaking">Stop reading</string>
+    <string name="action_regenerate">Regenerate answer</string>
+    <string name="action_open_menu">Open chat history</string>
+    <string name="action_back">Go back</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_share">Share image</string>
+    <string name="action_save_gallery">Save to gallery</string>
+    <string name="msg_placeholder">Ask ADIYAM anything...</string>
+    <string name="search_chats_hint">Search conversations...</string>
+</resources>
